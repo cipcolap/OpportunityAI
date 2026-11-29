@@ -19,6 +19,9 @@ jobs:
   unit:
     name: Unit tests (no database)
     runs-on: ubuntu-latest
+    env:
+      # Import-only placeholder; no database listens on this closed port.
+      DATABASE_URL: postgresql://unit_test@127.0.0.1:1/opportunityai_unit_placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
