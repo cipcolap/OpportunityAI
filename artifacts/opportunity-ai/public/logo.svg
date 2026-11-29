@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40" role="img" aria-label="OpportunityAI">
+  <rect width="32" height="32" y="4" rx="10" fill="#287f73"/>
+  <text x="16" y="26" text-anchor="middle" font-family="Georgia, serif" font-size="21" fill="#fffdf8">o</text>
+  <text x="42" y="25" font-family="Arial, sans-serif" font-size="16" font-weight="700" fill="#18343b">Opportunity<tspan fill="#d79b42">AI</tspan></text>
+</svg>

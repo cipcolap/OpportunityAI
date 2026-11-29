@@ -1,0 +1,1410 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.2.0
+  description: OpportunityAI research and application planning API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: auth
+  - name: profile
+  - name: dashboard
+  - name: opportunities
+  - name: research
+  - name: applications
+  - name: notifications
+  - name: operator
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /auth/user:
+    get:
+      operationId: getCurrentAuthUser
+      tags: [auth]
+      summary: Get the current signed-in user
+      responses:
+        "200":
+          description: Auth state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [profile]
+      summary: Get the current user's profile
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+    put:
+      operationId: upsertProfile
+      tags: [profile]
+      summary: Create or update the current user's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileInput"
+      responses:
+        "200":
+          description: Saved profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard summary and recent activity
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+  /opportunities:
+    get:
+      operationId: listOpportunities
+      tags: [opportunities]
+      summary: Search and filter opportunities
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Legacy single-status filter. Accepts an exact ApplicationStatus or the legacy open, closed, verified, and unverified aliases.
+          schema:
+            type: string
+            maxLength: 40
+        - name: statuses
+          in: query
+          description: Comma-separated exact ApplicationStatus values, for example OPEN_NOW,ROLLING_ADMISSIONS.
+          schema:
+            type: string
+            maxLength: 180
+        - name: source
+          in: query
+          description: Accessible source key, jasa, or official. Hidden sources never match.
+          schema:
+            type: string
+            pattern: '^[a-z0-9_:-]{1,80}$'
+        - name: category
+          in: query
+          description: Category stated by evidence the current reader is allowed to access.
+          schema:
+            type: string
+            maxLength: 120
+        - name: upcoming
+          in: query
+          description: Show OPENING_SOON and UPCOMING_CYCLE records. Cannot be combined with historical.
+          schema:
+            type: boolean
+        - name: historical
+          in: query
+          description: Show CLOSED and EXPIRED records visible to the current reader. Cannot be combined with upcoming.
+          schema:
+            type: boolean
+        - name: savedOnly
+          in: query
+          schema:
+            type: boolean
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: sort
+          in: query
+          description: newest keeps ingestion order; deadline sorts verified application deadlines; recommended uses conservative eligibility and profile preferences without a percentage.
+          schema:
+            type: string
+            enum: [newest, deadline, recommended]
+            default: newest
+      responses:
+        "200":
+          description: Opportunity results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityList"
+  /opportunities/{id}:
+    get:
+      operationId: getOpportunity
+      tags: [opportunities]
+      summary: Get opportunity details
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Opportunity details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityDetail"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /opportunities/{id}/save:
+    post:
+      operationId: saveOpportunity
+      tags: [opportunities]
+      summary: Save an opportunity
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Save result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveResult"
+    delete:
+      operationId: unsaveOpportunity
+      tags: [opportunities]
+      summary: Remove a saved opportunity
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Save result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveResult"
+  /saved:
+    get:
+      operationId: getSavedOpportunities
+      tags: [opportunities]
+      summary: Get saved opportunities
+      responses:
+        "200":
+          description: Saved opportunities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityList"
+  /research-runs:
+    get:
+      operationId: listResearchRuns
+      tags: [research]
+      summary: List the current user's research runs, newest first
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Research run history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ResearchRunSummary"
+    post:
+      operationId: startResearch
+      tags: [research]
+      summary: Queue a bounded opportunity research run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResearchInput"
+      responses:
+        "201":
+          description: Queued research run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchRun"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /research-runs/{id}:
+    get:
+      operationId: getResearchRun
+      tags: [research]
+      summary: Get a research run and its results
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Research run
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /research-runs/{id}/cancel:
+    post:
+      operationId: cancelResearchRun
+      tags: [research]
+      summary: Cancel a queued or running research run
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Research run after cancellation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResearchRun"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /research-runs/{id}/events:
+    get:
+      operationId: getResearchEvents
+      tags: [research]
+      summary: Get actual agent activity events for a run
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Agent events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AgentEvent"
+  /opportunities/{id}/match:
+    get:
+      operationId: calculateMatch
+      tags: [opportunities]
+      summary: Calculate explainable match against the current profile
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Match result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MatchResult"
+  /opportunities/{id}/plans:
+    post:
+      operationId: createApplicationPlan
+      tags: [applications]
+      summary: Create an application plan from verified requirements
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201":
+          description: Application plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPlan"
+  /plans:
+    get:
+      operationId: getApplicationPlans
+      tags: [applications]
+      summary: Get the current user's application plans
+      responses:
+        "200":
+          description: Application plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ApplicationPlan"
+  /plans/{id}:
+    get:
+      operationId: getApplicationPlan
+      tags: [applications]
+      summary: Get an application plan
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Application plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPlan"
+    patch:
+      operationId: updateApplicationPlan
+      tags: [applications]
+      summary: Update application status, notes, dates, or reminder
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationPlanUpdate"
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPlan"
+  /plans/{id}/tasks:
+    post:
+      operationId: createApplicationTask
+      tags: [applications]
+      summary: Add a custom application task
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskCreate"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationTask"
+  /plans/{id}/tasks/{taskId}:
+    patch:
+      operationId: updateApplicationTask
+      tags: [applications]
+      summary: Update an application task
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaskUpdate"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationTask"
+    delete:
+      operationId: deleteApplicationTask
+      tags: [applications]
+      summary: Delete an application task
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPlan"
+  /plans/{id}/documents:
+    post:
+      operationId: createApplicationDocument
+      tags: [applications]
+      summary: Add a custom document checklist item
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentCreate"
+      responses:
+        "201":
+          description: Created document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDocument"
+  /plans/{id}/documents/{documentId}:
+    patch:
+      operationId: updateApplicationDocument
+      tags: [applications]
+      summary: Update a document checklist item
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentUpdate"
+      responses:
+        "200":
+          description: Updated document
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationDocument"
+    delete:
+      operationId: deleteApplicationDocument
+      tags: [applications]
+      summary: Delete a document checklist item
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: documentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Updated application
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationPlan"
+  /calendar:
+    get:
+      operationId: getApplicationCalendar
+      tags: [applications]
+      summary: Get persistent application deadlines, tasks, interviews, and program dates
+      responses:
+        "200":
+          description: Calendar events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CalendarEvent"
+  /notification-preferences:
+    get:
+      operationId: getNotificationPreferences
+      tags: [notifications]
+      summary: Get notification preferences
+      responses:
+        "200":
+          description: Notification preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferences"
+    put:
+      operationId: updateNotificationPreferences
+      tags: [notifications]
+      summary: Update notification preferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationPreferencesInput"
+      responses:
+        "200":
+          description: Saved notification preferences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPreferences"
+  /notifications:
+    get:
+      operationId: getNotifications
+      tags: [notifications]
+      summary: Get the current user's notifications
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Mark a notification as read
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Updated notification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Notification"
+  /admin/metrics:
+    get:
+      operationId: getOperatorMetrics
+      tags: [operator]
+      summary: Get real catalog, quality, synchronization, and provider metrics
+      description: >-
+        Requires a verified Clerk user ID in the comma-separated OPERATOR_USER_IDS
+        allowlist. Operator identity is never accepted directly from headers,
+        query parameters, or the body. Missing authentication returns 401, a
+        non-operator returns 403, and
+        an absent or empty allowlist makes this endpoint unavailable (404 for an
+        authenticated caller). Every response is Cache-Control: no-store.
+      responses:
+        "200":
+          description: Operator metrics
+          headers:
+            Cache-Control:
+              description: Operator metrics must not be cached.
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperatorMetrics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/OperatorMetricsRateLimited"
+components:
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    TooManyRequests:
+      description: Too many active research runs for this user
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Forbidden:
+      description: Operator access required
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    OperatorMetricsRateLimited:
+      description: Too many operator metrics requests for this user
+      headers:
+        Retry-After:
+          description: Seconds until the user's rate-limit window resets.
+          schema: { type: integer, minimum: 0 }
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+    AuthUser:
+      type: object
+      required: [isAuthenticated]
+      properties:
+        isAuthenticated:
+          type: boolean
+        id:
+          type: [string, "null"]
+        name:
+          type: [string, "null"]
+        email:
+          type: [string, "null"]
+        avatarUrl:
+          type: [string, "null"]
+    UserProfile:
+      type: object
+      required: [id, displayName, age, dateOfBirth, citizenship, country, graduationYear, educationLevel, fields, careerInterests, skills, languages, languageProficiency, goals, preferredTypes, preferredCountries, participationPreference, fundingPreference, budgetPreference, deadlinePreference, timezone]
+      properties:
+        id: { type: string }
+        displayName: { type: string }
+        age: { type: [integer, "null"], minimum: 10, maximum: 100 }
+        dateOfBirth: { type: [string, "null"], format: date }
+        citizenship: { type: [string, "null"] }
+        country: { type: string }
+        graduationYear: { type: [integer, "null"], minimum: 2020, maximum: 2100 }
+        educationLevel: { type: string }
+        fields:
+          type: array
+          items: { type: string }
+        careerInterests:
+          type: array
+          items: { type: string }
+        skills:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        languageProficiency:
+          type: array
+          items:
+            type: object
+            required: [language, level]
+            properties:
+              language: { type: string, maxLength: 60 }
+              level: { type: string, enum: [basic, intermediate, advanced, native] }
+        goals:
+          type: array
+          items: { type: string }
+        preferredTypes:
+          type: array
+          items: { type: string }
+        preferredCountries:
+          type: array
+          items: { type: string }
+        participationPreference: { type: string, enum: [no_preference, online, offline, hybrid] }
+        fundingPreference:
+          $ref: "#/components/schemas/FundingPreference"
+        budgetPreference: { type: string }
+        deadlinePreference: { type: [string, "null"] }
+        timezone: { type: string, maxLength: 80 }
+    FundingPreference:
+      type: string
+      enum: [no_preference, fully_funded, partially_funded, tuition_free, paid, funding_required]
+    ProfileInput:
+      type: object
+      required: [displayName, country, educationLevel, fields, skills, languages, goals, preferredTypes, preferredCountries, budgetPreference]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        age: { type: [integer, "null"], minimum: 10, maximum: 100 }
+        dateOfBirth: { type: [string, "null"], format: date }
+        citizenship: { type: [string, "null"], maxLength: 80 }
+        country: { type: string, minLength: 2, maxLength: 80 }
+        graduationYear: { type: [integer, "null"], minimum: 2020, maximum: 2100 }
+        educationLevel: { type: string, minLength: 1, maxLength: 40 }
+        fields:
+          type: array
+          maxItems: 12
+          items: { type: string, maxLength: 60 }
+        careerInterests:
+          type: array
+          maxItems: 12
+          items: { type: string, maxLength: 60 }
+        skills:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 60 }
+        languages:
+          type: array
+          maxItems: 12
+          items: { type: string, maxLength: 60 }
+        languageProficiency:
+          type: array
+          maxItems: 12
+          items:
+            type: object
+            required: [language, level]
+            additionalProperties: false
+            properties:
+              language: { type: string, minLength: 1, maxLength: 60 }
+              level: { type: string, enum: [basic, intermediate, advanced, native] }
+        goals:
+          type: array
+          maxItems: 12
+          items: { type: string, maxLength: 60 }
+        preferredTypes:
+          type: array
+          maxItems: 12
+          items: { type: string, maxLength: 40 }
+        preferredCountries:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 80 }
+        participationPreference: { type: string, enum: [no_preference, online, offline, hybrid], default: no_preference }
+        fundingPreference:
+          $ref: "#/components/schemas/FundingPreference"
+        budgetPreference: { type: string, maxLength: 40 }
+        deadlinePreference: { type: [string, "null"], maxLength: 40 }
+        timezone: { type: string, minLength: 1, maxLength: 80, default: Asia/Almaty }
+    ApplicationStatus:
+      type: string
+      enum: [OPEN_NOW, ROLLING_ADMISSIONS, OPENING_SOON, UPCOMING_CYCLE, CLOSED, EXPIRED, UNVERIFIED, NOT_AN_OPPORTUNITY]
+    Opportunity:
+      type: object
+      required: [id, title, slug, type, description, organizerName, officialUrl, countries, fields, languages, ageMin, ageMax, deadline, deadlineType, registrationOpenAt, programStartAt, programEndAt, expectedNextCycleAt, costAmount, costCurrency, isFree, fundingType, travelFunding, accommodationFunding, stipendAvailable, applicationFeeAmount, eligibilityStatus, availabilityStatus, lastVerifiedAt, createdAt, updatedAt, match]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        slug: { type: string }
+        type: { type: string }
+        description: { type: string }
+        organizerName: { type: string }
+        organizerWebsite: { type: [string, "null"] }
+        officialUrl: { type: string, format: uri }
+        applicationUrl: { type: [string, "null"], format: uri }
+        countries:
+          type: array
+          items: { type: string }
+        fields:
+          type: array
+          items: { type: string }
+        languages:
+          type: array
+          items: { type: string }
+        ageMin: { type: [integer, "null"] }
+        ageMax: { type: [integer, "null"] }
+        deadline: { type: [string, "null"], format: date-time }
+        deadlineType: { type: string }
+        registrationOpenAt: { type: [string, "null"], format: date-time }
+        programStartAt: { type: [string, "null"], format: date-time }
+        programEndAt: { type: [string, "null"], format: date-time }
+        expectedNextCycleAt: { type: [string, "null"], format: date-time }
+        costAmount: { type: [number, "null"] }
+        costCurrency: { type: [string, "null"] }
+        isFree: { type: [boolean, "null"] }
+        fundingType: { type: string, enum: [fully_funded, partially_funded, tuition_free, paid, unknown] }
+        travelFunding: { type: [boolean, "null"] }
+        accommodationFunding: { type: [boolean, "null"] }
+        stipendAvailable: { type: [boolean, "null"] }
+        applicationFeeAmount: { type: [number, "null"] }
+        eligibilityStatus: { type: string }
+        availabilityStatus: { type: string }
+        lastVerifiedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        match:
+          $ref: "#/components/schemas/MatchResult"
+        isSaved: { type: boolean }
+    OpportunityList:
+      type: object
+      required: [items, total, providerStatus]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opportunity"
+        total: { type: integer }
+        providerStatus: { type: string }
+        providerMessage: { type: [string, "null"] }
+    OpportunityDetail:
+      allOf:
+        - $ref: "#/components/schemas/Opportunity"
+        - type: object
+          required: [sources, evidence, requirements, eligibility, details]
+          properties:
+            sources:
+              type: array
+              items:
+                $ref: "#/components/schemas/Source"
+            evidence:
+              type: array
+              items:
+                $ref: "#/components/schemas/Evidence"
+            requirements:
+              type: array
+              items:
+                $ref: "#/components/schemas/Requirement"
+            eligibility:
+              type: array
+              items:
+                $ref: "#/components/schemas/EligibilityCriterion"
+            details:
+              $ref: "#/components/schemas/OpportunityDetails"
+    OpportunityDetails:
+      type: object
+      required: [summary, category, subcategory, recordType, targetAudience, location, format, duration, eventStartDate, eventEndDate, applicationOpenDate, publishedAt, costText, fundingType, fundingDetails, benefitsAwards, eligibilityRequirements, eligibleGradesLevels, eligibleCountries, kazakhstanEligible, languageRequirements, requiredDocuments, applicationProcedure, selectionCriteria]
+      properties:
+        summary: { type: [string, "null"] }
+        category: { type: [string, "null"] }
+        subcategory: { type: [string, "null"] }
+        recordType: { type: [string, "null"] }
+        targetAudience: { type: [string, "null"] }
+        location: { type: [string, "null"] }
+        format: { type: [string, "null"] }
+        duration: { type: [string, "null"] }
+        eventStartDate: { type: [string, "null"] }
+        eventEndDate: { type: [string, "null"] }
+        applicationOpenDate: { type: [string, "null"] }
+        publishedAt: { type: [string, "null"] }
+        costText: { type: [string, "null"] }
+        fundingType: { type: [string, "null"] }
+        fundingDetails: { type: [string, "null"] }
+        benefitsAwards: { type: [string, "null"] }
+        eligibilityRequirements: { type: [string, "null"] }
+        eligibleGradesLevels: { type: [string, "null"] }
+        eligibleCountries: { type: [string, "null"] }
+        kazakhstanEligible: { type: [string, "null"] }
+        languageRequirements: { type: [string, "null"] }
+        requiredDocuments: { type: [string, "null"] }
+        applicationProcedure: { type: [string, "null"] }
+        selectionCriteria: { type: [string, "null"] }
+    Source:
+      type: object
+      required: [id, url, title, domain, sourceType, retrievedAt]
+      properties:
+        id: { type: string }
+        url: { type: string, format: uri }
+        title: { type: string }
+        domain: { type: string }
+        sourceType: { type: string }
+        sourceRole: { type: string }
+        retrievedAt: { type: string, format: date-time }
+    Evidence:
+      type: object
+      required: [id, field, value, sourceUrl, sourceTitle, sourceType, retrievedAt, confidence, quote, evidenceStatus]
+      properties:
+        id: { type: string }
+        field: { type: string }
+        value: { type: string }
+        sourceUrl: { type: string, format: uri }
+        sourceTitle: { type: string }
+        sourceType: { type: string }
+        retrievedAt: { type: string, format: date-time }
+        confidence: { type: number, minimum: 0, maximum: 1 }
+        quote: { type: [string, "null"] }
+        evidenceStatus: { type: string }
+    Requirement:
+      type: object
+      required: [id, label, description, isMandatory, evidenceIds]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        description: { type: string }
+        isMandatory: { type: boolean }
+        evidenceIds:
+          type: array
+          items: { type: string }
+    EligibilityCriterion:
+      type: object
+      required: [criterion, status, explanation, evidenceIds]
+      properties:
+        criterion: { type: string }
+        status: { type: string }
+        explanation: { type: string }
+        evidenceIds:
+          type: array
+          items: { type: string }
+    MatchResult:
+      type: object
+      required: [eligibility, score, scoreStatus, matchedFactors, mismatchedFactors, unknownFactors, blockers, explanations, evidenceIds]
+      description: Personal eligibility is evidence-bound. score is retained for compatibility and is always null; no percentage is shown to students.
+      properties:
+        eligibility: { type: string, enum: [eligible, potentially_eligible, not_eligible, insufficient_information] }
+        score: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        scoreStatus: { type: string, enum: [eligible, potentially_eligible, not_eligible, insufficient_information] }
+        matchedFactors:
+          type: array
+          items: { type: string }
+        mismatchedFactors:
+          type: array
+          items: { type: string }
+        unknownFactors:
+          type: array
+          items: { type: string }
+        blockers:
+          type: array
+          items: { type: string }
+        explanations:
+          type: array
+          items: { type: string }
+        evidenceIds:
+          type: array
+          items: { type: string }
+    SaveResult:
+      type: object
+      required: [saved]
+      properties:
+        saved: { type: boolean }
+    ResearchInput:
+      type: object
+      required: [goal]
+      properties:
+        goal: { type: string, minLength: 3, maxLength: 500 }
+        types:
+          type: array
+          maxItems: 6
+          items: { type: string }
+        countries:
+          type: array
+          maxItems: 12
+          items: { type: string }
+    ResearchRun:
+      type: object
+      required: [id, goal, status, startedAt, completedAt, events, results, providerStatus]
+      properties:
+        id: { type: string }
+        goal: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        queuedAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentEvent"
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opportunity"
+        providerStatus: { type: string }
+        providerMessage: { type: [string, "null"] }
+        totalSources: { type: integer, minimum: 0 }
+        completedSources: { type: integer, minimum: 0 }
+        failedSources: { type: integer, minimum: 0 }
+        discoveredCandidates: { type: integer, minimum: 0 }
+        persistedOpportunities: { type: integer, minimum: 0 }
+        errorSummary: { type: [string, "null"] }
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResearchSourceStatus"
+    ResearchSourceStatus:
+      type: object
+      required: [key, name, status, attempts, candidateCount, persistedCount]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        status: { type: string }
+        attempts: { type: integer, minimum: 0 }
+        error: { type: [string, "null"] }
+        candidateCount: { type: integer, minimum: 0 }
+        persistedCount: { type: integer, minimum: 0 }
+    ResearchRunSummary:
+      type: object
+      required: [id, goal, status, createdAt, queuedAt, startedAt, completedAt, providerStatus, totalSources, completedSources, failedSources, discoveredCandidates, persistedOpportunities]
+      properties:
+        id: { type: string }
+        goal: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+        queuedAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        providerStatus: { type: string }
+        providerMessage: { type: [string, "null"] }
+        totalSources: { type: integer, minimum: 0 }
+        completedSources: { type: integer, minimum: 0 }
+        failedSources: { type: integer, minimum: 0 }
+        discoveredCandidates: { type: integer, minimum: 0 }
+        persistedOpportunities: { type: integer, minimum: 0 }
+        errorSummary: { type: [string, "null"] }
+    AgentEvent:
+      type: object
+      required: [id, kind, message, createdAt, status]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+        status: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+    ApplicationWorkflowStatus:
+      type: string
+      enum: [interested, preparing, ready_to_submit, submitted, interview, accepted, rejected, withdrawn]
+    ApplicationPlan:
+      type: object
+      required: [id, opportunityId, title, summary, status, notes, submittedAt, interviewAt, result, reminderAt, createdAt, updatedAt, tasks, documents, history, progress, documentProgress, opportunity]
+      properties:
+        id: { type: string }
+        opportunityId: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        status: { $ref: "#/components/schemas/ApplicationWorkflowStatus" }
+        notes: { type: string, maxLength: 5000 }
+        submittedAt: { type: [string, "null"], format: date-time }
+        interviewAt: { type: [string, "null"], format: date-time }
+        result: { type: [string, "null"], maxLength: 2000 }
+        reminderAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationTask"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationDocument"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationStatusHistory"
+        progress: { type: number, minimum: 0, maximum: 1 }
+        documentProgress: { type: number, minimum: 0, maximum: 1 }
+        opportunity:
+          $ref: "#/components/schemas/ApplicationOpportunity"
+    ApplicationOpportunity:
+      type: object
+      required: [id, title, organizerName, officialUrl, applicationUrl, deadline, programStartAt, programEndAt, availabilityStatus]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        organizerName: { type: string }
+        officialUrl: { type: string, format: uri }
+        applicationUrl: { type: [string, "null"], format: uri }
+        deadline: { type: [string, "null"], format: date-time }
+        programStartAt: { type: [string, "null"], format: date-time }
+        programEndAt: { type: [string, "null"], format: date-time }
+        availabilityStatus: { type: string }
+    ApplicationPlanUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        status: { $ref: "#/components/schemas/ApplicationWorkflowStatus" }
+        notes: { type: string, maxLength: 5000 }
+        submittedAt: { type: [string, "null"], format: date-time }
+        interviewAt: { type: [string, "null"], format: date-time }
+        result: { type: [string, "null"], maxLength: 2000 }
+        reminderAt: { type: [string, "null"], format: date-time }
+    ApplicationStatusHistory:
+      type: object
+      required: [id, fromStatus, toStatus, note, changedAt]
+      properties:
+        id: { type: string }
+        fromStatus:
+          oneOf:
+            - $ref: "#/components/schemas/ApplicationWorkflowStatus"
+            - type: "null"
+        toStatus: { $ref: "#/components/schemas/ApplicationWorkflowStatus" }
+        note: { type: string }
+        changedAt: { type: string, format: date-time }
+    ApplicationTask:
+      type: object
+      required: [id, planId, title, description, status, priority, dueDate, suggested, sourceEvidenceIds, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        planId: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [todo, in_progress, completed, blocked] }
+        priority: { type: string, enum: [low, medium, high] }
+        dueDate: { type: [string, "null"], format: date-time }
+        suggested: { type: boolean }
+        sourceEvidenceIds:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    TaskCreate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, default: "" }
+        priority: { type: string, enum: [low, medium, high], default: medium }
+        dueDate: { type: [string, "null"], format: date-time }
+    TaskUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        status: { type: string, enum: [todo, in_progress, completed, blocked] }
+        priority: { type: string, enum: [low, medium, high] }
+        dueDate: { type: [string, "null"], format: date-time }
+    ApplicationDocument:
+      type: object
+      required: [id, planId, title, description, completed, required, custom, dueDate, sourceEvidenceIds, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        planId: { type: string }
+        title: { type: string }
+        description: { type: string }
+        completed: { type: boolean }
+        required: { type: boolean }
+        custom: { type: boolean }
+        dueDate: { type: [string, "null"], format: date-time }
+        sourceEvidenceIds:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    DocumentCreate:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000, default: "" }
+        required: { type: boolean, default: true }
+        dueDate: { type: [string, "null"], format: date-time }
+    DocumentUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        completed: { type: boolean }
+        required: { type: boolean }
+        dueDate: { type: [string, "null"], format: date-time }
+    CalendarEvent:
+      type: object
+      required: [id, kind, title, startsAt, endsAt, planId, opportunityId, completed]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [deadline, task, interview, program_start, program_end, reminder] }
+        title: { type: string }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: [string, "null"], format: date-time }
+        planId: { type: string }
+        opportunityId: { type: string }
+        completed: { type: boolean }
+    NotificationPreferences:
+      type: object
+      required: [inAppEnabled, emailEnabled, frequency, deadlineReminderDays, categories, timezone, locale, emailDeliveryAvailable, updatedAt]
+      properties:
+        inAppEnabled: { type: boolean }
+        emailEnabled: { type: boolean }
+        frequency: { type: string, enum: [immediate, daily, weekly] }
+        deadlineReminderDays:
+          type: array
+          maxItems: 8
+          items: { type: integer, minimum: 0, maximum: 90 }
+        categories:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [deadlines, applications, tasks, opportunities] }
+        timezone: { type: string, maxLength: 80 }
+        locale: { type: string, enum: [en, ru, kk] }
+        emailDeliveryAvailable: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    NotificationPreferencesInput:
+      type: object
+      required: [inAppEnabled, emailEnabled, frequency, deadlineReminderDays, categories, timezone, locale]
+      additionalProperties: false
+      properties:
+        inAppEnabled: { type: boolean }
+        emailEnabled: { type: boolean }
+        frequency: { type: string, enum: [immediate, daily, weekly] }
+        deadlineReminderDays:
+          type: array
+          maxItems: 8
+          items: { type: integer, minimum: 0, maximum: 90 }
+        categories:
+          type: array
+          uniqueItems: true
+          items: { type: string, enum: [deadlines, applications, tasks, opportunities] }
+        timezone: { type: string, minLength: 1, maxLength: 80 }
+        locale: { type: string, enum: [en, ru, kk] }
+    Notification:
+      type: object
+      required: [id, kind, category, title, body, opportunityId, planId, status, scheduledFor, readAt, createdAt, deliveries]
+      properties:
+        id: { type: string }
+        kind: { type: string, enum: [deadline_reminder, deadline_changed, reopened, task_due, interview_reminder, new_matching, application_status] }
+        category: { type: string, enum: [deadlines, applications, tasks, opportunities] }
+        title: { type: string }
+        body: { type: string }
+        opportunityId: { type: [string, "null"] }
+        planId: { type: [string, "null"] }
+        status: { type: string, enum: [pending, delivered, failed] }
+        scheduledFor: { type: string, format: date-time }
+        readAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        deliveries:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationDelivery"
+    NotificationDelivery:
+      type: object
+      required: [channel, status, attempts, deliveredAt, lastError]
+      properties:
+        channel: { type: string, enum: [in_app, email] }
+        status: { type: string, enum: [pending, delivered, failed, skipped] }
+        attempts: { type: integer, minimum: 0 }
+        deliveredAt: { type: [string, "null"], format: date-time }
+        lastError: { type: [string, "null"] }
+    OperatorMetrics:
+      type: object
+      required: [generatedAt, totalOpportunities, activeOpportunities, upcomingOpportunities, expiredOpportunities, unverifiedOpportunities, publicOpportunities, sourceDistribution, lastSynchronizationAt, failedSynchronizationJobs, recentSynchronizationJobs, tavilyUsage, extractSuccessRate, duplicateDecisions, publicationDecisions, qualityIssueCounts, queuedJobs, failedJobs]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        totalOpportunities: { type: integer, minimum: 0 }
+        activeOpportunities:
+          type: integer
+          minimum: 0
+          description: Opportunities whose availability_status is OPEN_NOW or ROLLING_ADMISSIONS.
+        upcomingOpportunities:
+          type: integer
+          minimum: 0
+          description: Opportunities whose availability_status is OPENING_SOON or UPCOMING_CYCLE.
+        expiredOpportunities:
+          type: integer
+          minimum: 0
+          description: Opportunities whose availability_status is EXPIRED.
+        unverifiedOpportunities:
+          type: integer
+          minimum: 0
+          description: Opportunities whose availability_status is UNVERIFIED.
+        publicOpportunities:
+          type: integer
+          minimum: 0
+          description: Distinct opportunities with at least one active public opportunity source.
+        sourceDistribution:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+          description: >-
+            Distinct opportunities per active opportunity_sources.source_type.
+            An opportunity with multiple active source types appears in each group.
+        lastSynchronizationAt:
+          type: [string, "null"]
+          format: date-time
+          description: Latest non-null source_sync_audits.finished_at, or null when none exists.
+        failedSynchronizationJobs:
+          type: integer
+          minimum: 0
+          description: All source synchronization audits whose persisted status is failed.
+        recentSynchronizationJobs:
+          type: array
+          maxItems: 10
+          description: >-
+            Latest ten source synchronization audits ordered by
+            coalesce(finished_at, started_at, created_at) descending, then id.
+          items:
+            type: object
+            required: [id, sourceKey, status, attempts, finishedAt, error]
+            properties:
+              id: { type: string }
+              sourceKey: { type: string }
+              status: { type: string }
+              attempts: { type: integer, minimum: 0 }
+              finishedAt: { type: [string, "null"], format: date-time }
+              error: { type: [string, "null"] }
+        tavilyUsage:
+          type: [object, "null"]
+          additionalProperties: true
+          description: >-
+            Sums of persisted Tavily provider_search agent-event requestCount and
+            estimatedCredits, with cacheHit true when any such event reports a
+            cache hit. These are agent-event estimates, never billing or an
+            external /usage response. Null when no matching events exist; a
+            metric is null if its persisted event values are incomplete.
+        extractSuccessRate:
+          type: [number, "null"]
+          minimum: 0
+          maximum: 1
+          description: >-
+            extracted divided by extracted plus no_claims among persisted Tavily
+            research candidates. Skipped, directory_page, pending, and unpersisted
+            candidates are excluded. Null when the denominator is zero.
+        extractSuccessRateBasis:
+          type: string
+          description: Non-required explanation of the persisted extraction denominator and statuses.
+        duplicateDecisions:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+          description: Counts grouped by the persisted research_candidates.dedupe_decision value.
+        publicationDecisions:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+          description: >-
+            Counts grouped by source_events.details.publicationAction. When absent,
+            only the persisted publication event vocabulary or an explicit
+            visibility_changed before/after transition supplies the action.
+        qualityIssueCounts:
+          type: object
+          additionalProperties: { type: integer, minimum: 0 }
+          description: Counts of actual non-null entries in opportunities.quality_issues arrays.
+        queuedJobs:
+          type: integer
+          minimum: 0
+          description: Research jobs whose persisted status is queued.
+        failedJobs:
+          type: integer
+          minimum: 0
+          description: Research jobs whose persisted status is failed.
+    Dashboard:
+      type: object
+      required: [profile, savedCount, upcomingCount, taskCount, completedTaskCount, upcomingDeadlines, recentActivity, recommended]
+      properties:
+        profile:
+          oneOf:
+            - $ref: "#/components/schemas/UserProfile"
+            - type: "null"
+        savedCount: { type: integer }
+        upcomingCount: { type: integer }
+        taskCount: { type: integer }
+        completedTaskCount: { type: integer }
+        upcomingDeadlines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opportunity"
+        recentActivity:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentEvent"
+        recommended:
+          type: array
+          items:
+            $ref: "#/components/schemas/Opportunity"
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
