@@ -1,4 +1,4 @@
-    runs-on: ubuntu-latest    needs: unit    services:      postgres:        image: postgres:16-alpine        env:          POSTGRES_USER: oa_test          POSTGRES_DB: opportunityai_test          # Trust only on this ephemeral CI container; nothing is reachable          # outside the runner.          POSTGRES_HOST_AUTH_METHOD: trust        ports          - 55432:5432        options: >-          --health-cmd "pg_isready -U oa_test -d opportunityai_test"          --health-interval 5s          --health-timeout 5s          --health-retries 30    env:      DATABASE_URL: postgresql://oa_test@127.0.0.1:55432/opportunityai_test      TEST_DATABASE_URL: postgresql://oa_test@127.0.0.1:55432/opportunityai_test      TEST_EXPECTED_DB_NAME: opportunityai_test      ALLOW_TEST_DB_RESET: "1"      # Turns a guard rejection into a job failure instead of a silent skip.      REQUIRE_DB_TESTS: "1"    steps:      - uses: actions/checkout@v4      - uses: pnpm/action-setup@v4        with:          version: 12.23.0      - uses: actions/setup-node@v4        with:          node-version: 24          cache: pnpm      - name: Install dependencies        run: pnpm install --frozen-lockfile      - name: Verify disposable database target        run: |          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -Atc "select current_database()"      - name: Create baseline schema and apply migrations        run: |          pnpm --filter @workspace/db run push-force          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0001_phase1_isolation.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0002_phase2_research_engine.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance_backfill.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0004_phase2_7_runtime_hardening.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0005_phase2_7_role_constraint.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0006_phase2_7_backfill_correction.sql          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0007_phase2_8_publication_revocation.sql      - name: Snapshot database row counts before the suite        run: node artifacts/api-server/scripts/db-residue-check.mjs snapshot /tmp/residue-before.json      - name: Run database integration tests        shell: bash        run: |          set -euo pipefail          pnpm --filter @workspace/api-server run test:db:tap | tee /tmp/db-tests.log          tests=$(awk '/^# tests /{print $3}' /tmp/db-tests.log)          pass=$(awk '/^# pass /{print $3}' /tmp/db-tests.log)          fail=$(awk '/^# fail /{print $3}' /tmp/db-tests.log)          skipped=$(awk '/^# skipped /{print $3}' /tmp/db-tests.log)          # Phase 2.7 baseline plus the MVP P0.1 projection suite, the P0.2          # visibility and HTTP endpoint suites, the P0.3 trust/revocation suite,          # P0.4 AAMC activation suite, P0.5 Case Western activation and          # HTTP read-model suites, the P0.5.1 profile HTTP suite and live          # CWRU byte replay, the P0.5.2 alias, page-kind, cycle,          # funding-semantics and full user-facing HTTP sweep regressions, and          # the P0.5.3 operator-ownership (O1-O12) and public-read-model HTTP          # (S1-S8) suites; a drop means tests were deleted or stopped being          # discovered, which a bare pass check misses.          # 126 is the current real count across the thirteen integration files.          MIN_DB_TESTS=126          if [ -z "$tests" ] || [ -z "$pass" ] || [ -z "$fail" ] || [ -z "$skipped" ]; thenname: CI
+name: CI
 
 # Unit tests never touch a database. Database integration tests run only against
 # an ephemeral PostgreSQL service container created for this workflow; no
@@ -96,18 +96,27 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify disposable database target
         run: |
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -Atc "select current_database()"
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -Atc "select current_database()"
       - name: Create baseline schema and apply migrations
         run: |
           pnpm --filter @workspace/db run push-force
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0001_phase1_isolation.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0002_phase2_research_engine.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance_backfill.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0004_phase2_7_runtime_hardening.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0005_phase2_7_role_constraint.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0006_phase2_7_backfill_correction.sql
-          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test             -v ON_ERROR_STOP=1 -f lib/db/migrations/0007_phase2_8_publication_revocation.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0001_phase1_isolation.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0002_phase2_research_engine.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0003_phase2_6_provenance_backfill.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0004_phase2_7_runtime_hardening.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0005_phase2_7_role_constraint.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0006_phase2_7_backfill_correction.sql
+          psql -h 127.0.0.1 -p 55432 -U oa_test -d opportunityai_test \
+            -v ON_ERROR_STOP=1 -f lib/db/migrations/0007_phase2_8_publication_revocation.sql
       - name: Snapshot database row counts before the suite
         run: node artifacts/api-server/scripts/db-residue-check.mjs snapshot /tmp/residue-before.json
       - name: Run database integration tests
@@ -121,7 +130,7 @@ jobs:
           skipped=$(awk '/^# skipped /{print $3}' /tmp/db-tests.log)
           # Phase 2.7 baseline plus the MVP P0.1 projection suite, the P0.2
           # visibility and HTTP endpoint suites, the P0.3 trust/revocation suite,
-          # P0.4 AAMC activation suite, P0.5 Case Western activation and
+          # the P0.4 AAMC activation suite, the P0.5 Case Western activation and
           # HTTP read-model suites, the P0.5.1 profile HTTP suite and live
           # CWRU byte replay, the P0.5.2 alias, page-kind, cycle,
           # funding-semantics and full user-facing HTTP sweep regressions, and
