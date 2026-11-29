@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
+import { register } from "node:module";
 import { and, eq, inArray } from "drizzle-orm";
+
+register("./test/ts-extension-hooks.mjs", import.meta.url);
+
 import {
   assertConnectedDatabaseMatches,
   enforceRequiredTestDatabase,
