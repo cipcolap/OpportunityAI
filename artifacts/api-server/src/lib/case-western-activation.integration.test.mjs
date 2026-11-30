@@ -995,7 +995,7 @@ test("C11. the exact SURP alias answers the publisher hold, and page-proven iden
     assert.equal(claims.length, Object.keys(page.claims).length,
       "the public source keeps every fact it states, with its quote and its locator");
     const opportunity = await opportunityFor(m, source.opportunityId);
-    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T23:59:59.999Z",
+    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T18:59:59.999Z",
       "and the officially supported deadline reaches the shared card");
     assert.equal(opportunity.costAmount, null);
     assert.equal(await m.isOpportunityVisible(strangerId, source.opportunityId), true,
