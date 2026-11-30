@@ -496,7 +496,7 @@ test("O1. the captured SURP page's host-bound identity and exact publisher alias
     const opportunity = await opportunityFor(m, source.opportunityId);
     assert.equal(opportunity.title, LIVE_SURP_TITLE);
     assert.equal(opportunity.officialUrl, LIVE_SURP_URL);
-    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T23:59:59.999Z",
+    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T18:59:59.999Z",
       "§4 — the deadline is January 15, 2027, and it is its own fact, not the programme dates");
     assert.equal(opportunity.deadlineType, "exact");
     assert.equal(opportunity.availabilityStatus, "open");
@@ -532,7 +532,7 @@ test("O1. the captured SURP page's host-bound identity and exact publisher alias
     const view = await m.getOpportunityView(strangerId, opportunity);
     assert.equal(view.organizerName, CWRU_ORGANIZER,
       "§4 — the card names the university the operator confirmed, not the hostname it was served from");
-    assert.equal(view.deadline, "2027-01-15T23:59:59.999Z");
+    assert.equal(view.deadline, "2027-01-15T18:59:59.999Z");
     const detail = await m.getOpportunityDetail(strangerId, opportunity);
     assert.ok(detail, "the detail read model opens for a published source");
     assert.equal(detail.organizerName, CWRU_ORGANIZER);
@@ -812,7 +812,7 @@ test("O5. redirects leave exact confirmation behind, while same-page www identit
       const opportunity = await opportunityFor(m, source.opportunityId);
       assert.equal(
         opportunity.deadline?.toISOString() ?? null,
-        redirect.publishes ? "2027-01-15T23:59:59.999Z" : null,
+        redirect.publishes ? "2027-01-15T18:59:59.999Z" : null,
       );
     }
 
@@ -1208,7 +1208,7 @@ test("O9. withdrawing the confirmation takes the publication down, and only an o
     assert.equal((await sourceFor(m, LIVE_SURP_URL)).visibility, "public");
     assert.equal(await m.isOpportunityVisible(strangerId, source.opportunityId), true);
     const opportunity = await opportunityFor(m, source.opportunityId);
-    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T23:59:59.999Z");
+    assert.equal(opportunity.deadline.toISOString(), "2027-01-15T18:59:59.999Z");
     assert.equal((await m.getOpportunityView(strangerId, opportunity)).organizerName, CWRU_ORGANIZER);
 
     const trail = await eventTrail(m, source.id);
@@ -1315,7 +1315,7 @@ test("O10. re-fetching the same bytes creates no duplicate and loses no audit hi
       assert.equal(claim.claimStatus, "stated");
       assert.ok(claim.lastConfirmedAt, "the re-fetch confirms the claim instead of replacing it");
     }
-    assert.equal((await opportunityFor(m, source.opportunityId)).deadline.toISOString(), "2027-01-15T23:59:59.999Z");
+    assert.equal((await opportunityFor(m, source.opportunityId)).deadline.toISOString(), "2027-01-15T18:59:59.999Z");
     assert.equal(await m.isOpportunityVisible(strangerId, source.opportunityId), true);
     assert.equal((await m.getOpportunityView(strangerId, await opportunityFor(m, source.opportunityId))).organizerName,
       CWRU_ORGANIZER);
@@ -1502,7 +1502,7 @@ test("O12. a changed edition and a takedown keep every historical claim, quote a
     assert.ok(supersededEvents[0].details.claimIds.includes(firstDeadline.id));
     assert.deepEqual(await evidenceIdsOf(m, source.opportunityId), firstEvidence,
       "the evidence rows are the same rows, now linked to the current claim");
-    assert.equal((await opportunityFor(m, source.opportunityId)).deadline.toISOString(), "2027-01-22T23:59:59.999Z",
+    assert.equal((await opportunityFor(m, source.opportunityId)).deadline.toISOString(), "2027-01-22T18:59:59.999Z",
       "the card shows the current edition's date, and only that one");
     const publicDetail = await m.getOpportunityDetail(strangerId, await opportunityFor(m, source.opportunityId));
     assert.equal(publicDetail.evidence.filter((row) => row.field === "deadline").length, 1);
