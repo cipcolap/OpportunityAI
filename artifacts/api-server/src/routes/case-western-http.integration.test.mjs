@@ -479,9 +479,12 @@ test("W7. matching the published card against a full profile still reports unkno
     assert.equal(match.json.score, null, "and no score is invented to fill the gap");
     assert.deepEqual(match.json.matchedFactors, [],
       "the page stated no age range, country or field, so nothing can be scored as matched");
-    assert.deepEqual(match.json.mismatchedFactors, [], "and nothing is scored against the reader either");
-    assert.deepEqual(match.json.unknownFactors, ["Age", "Country", "Field", "Goal type", "Language"],
-      "every criterion the official page is silent about stays an unknown, never an assumption");
+    assert.deepEqual(match.json.mismatchedFactors, ["Goal type"],
+      "the classified research program does not match the reader's recorded fellowship preference");
+    assert.deepEqual(match.json.unknownFactors, [
+      "Age", "Country", "Field", "Language", "Education", "Enrollment", "Grade level",
+      "Academic requirements", "Previous experience",
+    ], "every criterion the official page is silent about stays an unknown, never an assumption");
     assert.deepEqual(match.json.blockers, [], "and an absent criterion is never reported as a blocker either");
 
     const detail = await api.request("GET", `/opportunities/${bundle.opportunity.id}`, { userId: readerId });
@@ -745,8 +748,10 @@ test("W10. every user-facing read answers for the admissible card and for nothin
     const match = await api.request("GET", `/opportunities/${card.opportunity.id}/match`, { userId: readerId });
     assert.equal(match.status, 200, "a card a reader may see is a card they may score");
     assert.equal(match.json.scoreStatus, "insufficient_information");
-    assert.deepEqual(match.json.unknownFactors, ["Age", "Country", "Field", "Goal type", "Language"],
-      "§3: criteria the page never stated stay unknown in the match, not guessed from the reader's profile");
+    assert.deepEqual(match.json.unknownFactors, [
+      "Age", "Country", "Field", "Language", "Education", "Enrollment", "Grade level",
+      "Academic requirements", "Previous experience",
+    ], "§3: criteria the page never stated stay unknown in the match, not guessed from the reader's profile");
 
     const verified = await api.request("GET", `/opportunities?limit=50&q=${encodeURIComponent(admissible.title)}&status=verified`,
       { userId: readerId });
