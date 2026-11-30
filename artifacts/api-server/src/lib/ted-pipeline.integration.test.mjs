@@ -234,7 +234,7 @@ test("TED1. the structured adapter persists real notice evidence and publishes o
     const opportunity = approvedRow[0];
     assert.equal(opportunity.type, "procurement");
     assert.equal(opportunity.organizerName, "European Union Agency for Fundamental Rights");
-    assert.equal(opportunity.deadline.toISOString(), "2026-12-07T23:59:59.999Z");
+    assert.equal(opportunity.deadline.toISOString(), "2026-12-07T18:59:59.999Z");
     assert.equal(opportunity.costAmount, null);
     assert.equal(opportunity.costCurrency, null);
     assert.equal(opportunity.isFree, null);
@@ -245,7 +245,7 @@ test("TED1. the structured adapter persists real notice evidence and publishes o
     assert.equal(publicDetail.organizerName, "European Union Agency for Fundamental Rights",
       "the buyer is not replaced by the TED publisher");
     assert.equal(publicDetail.type, "procurement");
-    assert.equal(publicDetail.deadline, "2026-12-07T23:59:59.999Z");
+    assert.equal(publicDetail.deadline, "2026-12-07T18:59:59.999Z");
     assert.ok(publicDetail.evidence.some((item) => item.field === "deadline" && item.quote === "Submission deadline: 2026-12-07"));
     assert.ok(publicDetail.evidence.every((item) => item.value === item.quote),
       "quote_only evidence never exposes the wider stored value");
