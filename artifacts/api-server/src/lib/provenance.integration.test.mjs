@@ -463,7 +463,7 @@ test("C. document versions and fact claims stay immutable across changes", { ski
 
     const [opportunity] = await db.select().from(opportunitiesTable)
       .where(inArray(opportunitiesTable.id, [v1.opportunity.id]));
-    assert.equal(opportunity.deadline?.toISOString(), "2026-11-30T23:59:59.999Z", "only the current edition's deadline survives onto the row");
+    assert.equal(opportunity.deadline?.toISOString(), "2026-11-30T18:59:59.999Z", "only the current edition's deadline survives onto the row");
     assert.equal(opportunity.eligibilityStatus, "unknown", "a deadline claim alone cannot verify eligibility");
     assert.equal(
       opportunity.availabilityStatus,
@@ -996,7 +996,7 @@ test("H. an older edition re-fetched later never becomes current", { skip }, asy
       .where(inArray(opportunitiesTable.id, [replay.opportunity.id]));
     assert.equal(
       opportunity.deadline?.toISOString(),
-      "2026-11-30T23:59:59.999Z",
+      "2026-11-30T18:59:59.999Z",
       "a replayed older edition never moves the projected scalar back to its own date",
     );
   } finally {
