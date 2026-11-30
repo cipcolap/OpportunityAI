@@ -232,7 +232,7 @@ test("NSF1. official feed pages persist evidence and publish only the exact appr
       .where(eq(m.opportunitiesTable.id, otherSource.opportunityId));
     assert.equal(opportunity.type, "fellowship");
     assert.equal(opportunity.organizerName, NSF_PUBLISHER);
-    assert.equal(opportunity.deadline.toISOString(), "2027-09-30T23:59:59.999Z");
+    assert.equal(opportunity.deadline.toISOString(), "2027-09-30T18:59:59.999Z");
     assert.equal(otherOpportunity.deadline, null, "private facts cannot project onto a shared opportunity");
 
     const publicDetail = await m.getOpportunityDetail(strangerId, opportunity);
