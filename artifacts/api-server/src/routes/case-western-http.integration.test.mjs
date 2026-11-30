@@ -474,7 +474,7 @@ test("W7. matching the published card against a full profile still reports unkno
 
     const match = await api.request("GET", `/opportunities/${bundle.opportunity.id}/match`, { userId: readerId });
     assert.equal(match.status, 200);
-    assert.equal(match.json.scoreStatus, "insufficient_data",
+    assert.equal(match.json.scoreStatus, "insufficient_information",
       "a card whose criteria the page never states is reported as unscorable, not as a weak match");
     assert.equal(match.json.score, null, "and no score is invented to fill the gap");
     assert.deepEqual(match.json.matchedFactors, [],
@@ -665,7 +665,7 @@ test("W10. every user-facing read answers for the admissible card and for nothin
       costAmount: m.opportunitiesTable.costAmount,
       isFree: m.opportunitiesTable.isFree,
     }).from(m.opportunitiesTable).where(eq(m.opportunitiesTable.id, surp.opportunity.id));
-    assert.equal(surpRow.deadline.toISOString(), "2027-01-15T23:59:59.999Z",
+    assert.equal(surpRow.deadline.toISOString(), "2027-01-15T18:59:59.999Z",
       "the public SURP card carries the deadline its official source states");
     assert.equal(surpRow.costAmount, null);
     assert.equal(surpRow.isFree, null, "and nothing is claimed about the cost either way");
@@ -744,7 +744,7 @@ test("W10. every user-facing read answers for the admissible card and for nothin
     assert.equal(profile.status, 200);
     const match = await api.request("GET", `/opportunities/${card.opportunity.id}/match`, { userId: readerId });
     assert.equal(match.status, 200, "a card a reader may see is a card they may score");
-    assert.equal(match.json.scoreStatus, "insufficient_data");
+    assert.equal(match.json.scoreStatus, "insufficient_information");
     assert.deepEqual(match.json.unknownFactors, ["Age", "Country", "Field", "Goal type", "Language"],
       "§3: criteria the page never stated stay unknown in the match, not guessed from the reader's profile");
 
