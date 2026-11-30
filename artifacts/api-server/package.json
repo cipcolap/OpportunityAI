@@ -11,8 +11,8 @@
     "test": "node --test --test-concurrency=1 src/lib/*.test.mjs src/lib/research-engine/*.test.mjs src/lib/sources/*.test.mjs src/middlewares/*.test.mjs",
     "test:unit": "node --test $(find src -name '*.test.mjs' ! -name '*.integration.test.mjs' -print)",
     "test:unit:tap": "node --test --test-reporter=tap $(find src -name '*.test.mjs' ! -name '*.integration.test.mjs' -print)",
-    "test:db": "node --test --test-concurrency=1 $(find src -name '*.integration.test.mjs' -print)",
-    "test:db:tap": "node --test --test-reporter=tap --test-concurrency=1 $(find src -name '*.integration.test.mjs' -print)",
+    "test:db": "node --import ./src/lib/test/register-ts-extension-hooks.mjs --test --test-concurrency=1 $(find src -name '*.integration.test.mjs' -print)",
+    "test:db:tap": "node --import ./src/lib/test/register-ts-extension-hooks.mjs --test --test-reporter=tap --test-concurrency=1 $(find src -name '*.integration.test.mjs' -print)",
     "jasa:import": "node scripts/import-jasa.mjs"
   },
   "dependencies": {
