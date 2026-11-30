@@ -80,7 +80,7 @@ async function loadModules() {
 const AAMC_APPROVAL = "students-residents.aamc.org=Association of American Medical Colleges";
 /** The shipped allowlist: both records, neither widened by this phase. */
 const SHIPPED_APPROVAL = `${AAMC_APPROVAL},${CWRU_APPROVAL}`;
-const DEADLINE_ISO = "2027-01-15T23:59:59.999Z";
+const DEADLINE_ISO = "2027-01-15T18:59:59.999Z";
 
 /** A reader's profile: complete enough to score, with no fact the page does not state. */
 const PROFILE = {
@@ -468,7 +468,7 @@ test("S4. matching the public card against a full profile keeps every unanswerab
       assert.ok(match.json.unknownFactors.includes(criterion),
         `§3/§4 — the page never states ${criterion.toLowerCase()}, so it stays unknown rather than assumed`);
     }
-    assert.equal(match.json.scoreStatus, "insufficient_data",
+    assert.equal(match.json.scoreStatus, "insufficient_information",
       "one stated criterion is not enough to score the card, and no number is invented to fill the gap");
     assert.equal(match.json.score, null);
     assert.ok(Array.isArray(match.json.blockers));
